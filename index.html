@@ -12,8 +12,8 @@
   <title>無人機比賽計時器</title>
   <link rel="icon" href="./favicon.png" type="image/png">
   <link rel="preload" href="./timer-hk.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./timer.css">
-  <script type="module" src="./timer.js"></script>
+  <link rel="stylesheet" href="./timer.css?v=2">
+  <script type="module" src="./timer.js?v=2"></script>
 </head>
 <body>
   <main id="timer-app">
@@ -23,7 +23,7 @@
         <h1>無人機比賽計時器</h1>
       </div>
       <div class="utilities">
-        <button class="icon-button" id="sound-test" type="button" aria-label="試響" title="試響"><span class="icon icon-sound" aria-hidden="true"></span></button>
+        <button class="icon-button" id="sound-test" type="button" aria-label="試響" title="試響"><span id="sound-icon" class="icon icon-sound" aria-hidden="true"></span><span id="sound-label" hidden>停響</span></button>
         <button class="icon-button" id="fullscreen-button" type="button" aria-label="全螢幕" aria-pressed="false" title="全螢幕"><span class="icon icon-expand" aria-hidden="true"></span></button>
       </div>
     </header>

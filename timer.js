@@ -14,6 +14,9 @@ const toggleLabel = byId("toggle-label");
 const toggleIcon = byId("toggle-icon");
 const resetButton = byId("reset-timer");
 const notification = byId("notification");
+const soundButton = byId("sound-test");
+const soundIcon = byId("sound-icon");
+const soundLabel = byId("sound-label");
 const fullscreenButton = byId("fullscreen-button");
 const modeButtons = {
   countdown: byId("countdown-mode"),
@@ -29,6 +32,8 @@ let mode = "countdown";
 let refreshTimer = null;
 let notificationTimer;
 let audio;
+let signalBuffer;
+let alarmSource;
 let wakeLock;
 let requestingWakeLock = false;
 
@@ -60,47 +65,55 @@ function prepareAudio() {
   }
 }
 
-function playSignal() {
-  const start = audio.currentTime + .015;
-  for (const [offset, length, frequency] of [[0, .20, 784], [.27, .20, 988], [.54, .54, 1175]]) {
-    const oscillator = audio.createOscillator();
-    const volume = audio.createGain();
-    const begins = start + offset;
-    oscillator.type = "triangle";
-    oscillator.frequency.value = frequency;
-    volume.gain.setValueAtTime(.0001, begins);
-    volume.gain.exponentialRampToValueAtTime(.65, begins + .025);
-    volume.gain.exponentialRampToValueAtTime(.0001, begins + length);
-    oscillator.connect(volume).connect(audio.destination);
-    oscillator.start(begins);
-    oscillator.stop(begins + length);
-    oscillator.addEventListener("ended", () => {
-      oscillator.disconnect();
-      volume.disconnect();
-    }, { once: true });
+function playSignal(loop = false) {
+  if (!signalBuffer) {
+    const sampleRate = audio.sampleRate;
+    const toneDuration = .24;
+    signalBuffer = audio.createBuffer(1, Math.round(sampleRate * .56), sampleRate);
+    const wave = signalBuffer.getChannelData(0);
+    for (let i = 0; i < Math.floor(sampleRate * toneDuration); i++) {
+      const time = i / sampleRate;
+      const envelope = Math.min(1, time / .012, (toneDuration - time) / .048);
+      wave[i] = .7 * envelope * Math.sin(2 * Math.PI * 880 * time);
+    }
   }
+  const source = audio.createBufferSource();
+  source.buffer = signalBuffer;
+  source.loop = loop;
+  source.connect(audio.destination);
+  source.addEventListener("ended", () => source.disconnect(), { once: true });
+  source.start();
+  return source;
 }
 
-function alarm() {
+function isRinging() {
+  return clocks.countdown.phase === "ringing";
+}
+
+function startAlarm() {
+  if (!isRinging() || alarmSource) return;
   if (audio?.state === "running") {
-    playSignal();
+    alarmSource = playSignal(true);
     return;
   }
 
-  let played = false;
   const fallback = () => {
-    if (!played) notify("時間到 · 請檢查聲音");
+    if (isRinging() && !alarmSource) notify("時間到 · 請檢查聲音");
   };
   const timeout = setTimeout(fallback, 500);
   void prepareAudio().then((ready) => {
-    if (ready) {
-      played = true;
-      playSignal();
-    } else {
-      fallback();
-    }
     clearTimeout(timeout);
+    if (!isRinging() || alarmSource) return;
+    if (ready) alarmSource = playSignal(true);
+    else fallback();
   });
+}
+
+function stopAlarm() {
+  if (!isRinging()) return;
+  clocks.countdown.phase = "expired";
+  alarmSource?.stop();
+  alarmSource = null;
 }
 
 function isRunning() {
@@ -108,7 +121,7 @@ function isRunning() {
 }
 
 async function syncWakeLock() {
-  const wanted = isRunning() && document.visibilityState === "visible";
+  const wanted = (isRunning() || isRinging()) && document.visibilityState === "visible";
   if (!wanted && wakeLock) {
     const lock = wakeLock;
     wakeLock = null;
@@ -120,7 +133,7 @@ async function syncWakeLock() {
   requestingWakeLock = true;
   try {
     const lock = await navigator.wakeLock.request("screen");
-    if (!isRunning() || document.visibilityState !== "visible") {
+    if ((!isRunning() && !isRinging()) || document.visibilityState !== "visible") {
       await lock.release();
       return;
     }
@@ -144,9 +157,10 @@ function render(now) {
   const wholeMinutes = Math.floor(wholeSeconds / 60);
   const secondPart = wholeSeconds % 60;
   const showTenths = !countdown && clock.phase === "stopped";
+  const headerStop = !countdown && isRinging();
   const tenth = Math.floor(elapsed / 100) % 10;
-  const statuses = { ready: "就緒", running: "計時中", paused: "已暫停", stopped: "已停止", expired: "時間到" };
-  const labels = { ready: "開始", running: countdown ? "暫停" : "停止", paused: "繼續", stopped: "繼續", expired: "再開始" };
+  const statuses = { ready: "就緒", running: "計時中", paused: "已暫停", stopped: "已停止", ringing: "時間到", expired: "時間到" };
+  const labels = { ready: "開始", running: countdown ? "暫停" : "停止", paused: "繼續", stopped: "繼續", ringing: "停響", expired: "再開始" };
   const accessibleTime = `${wholeMinutes} 分鐘 ${secondPart}${showTenths ? `.${tenth}` : ""} 秒`;
 
   writeText(minutes, String(wholeMinutes).padStart(2, "0"));
@@ -158,8 +172,16 @@ function render(now) {
   writeText(statusText, statuses[clock.phase]);
   writeText(toggleLabel, labels[clock.phase]);
   app.dataset.phase = clock.phase;
-  toggleButton.dataset.active = String(clock.phase === "running");
-  toggleIcon.className = `icon icon-${clock.phase === "running" ? (countdown ? "pause" : "stop") : "play"}`;
+  toggleButton.dataset.active = String(clock.phase === "running" || clock.phase === "ringing");
+  const timerIcon = clock.phase === "ringing" ? "stop" : clock.phase === "running" ? (countdown ? "pause" : "stop") : "play";
+  toggleIcon.className = `icon icon-${timerIcon}`;
+  const soundAction = headerStop ? "停響" : "試響";
+  soundButton.dataset.alarm = String(headerStop);
+  soundButton.disabled = countdown && isRinging();
+  soundButton.setAttribute("aria-label", soundAction);
+  soundButton.title = soundAction;
+  soundIcon.className = headerStop ? "icon icon-stop" : "icon icon-sound";
+  soundLabel.hidden = !headerStop;
   resetButton.disabled = clock.phase === "ready";
   progress.hidden = !countdown;
   if (countdown) progressFill.style.transform = `scaleX(${remaining / COUNTDOWN_MS})`;
@@ -170,9 +192,9 @@ function refresh(now = performance.now()) {
   const countdown = clocks.countdown;
 
   if (countdown.phase === "running" && elapsedAt(countdown, now) >= COUNTDOWN_MS) {
-    countdown.phase = "expired";
+    countdown.phase = "ringing";
     countdown.elapsed = COUNTDOWN_MS;
-    alarm();
+    startAlarm();
     if (mode !== "countdown") notify("3 分鐘倒數 · 時間到");
     void syncWakeLock();
   }
@@ -190,8 +212,10 @@ function toggle() {
   const previousPhase = clock.phase;
   const now = performance.now();
   refresh(now);
-  if (previousPhase === "running" && clock.phase === "expired") return;
-  if (clock.phase === "running") {
+  if (previousPhase === "running" && clock.phase === "ringing") return;
+  if (clock.phase === "ringing") {
+    stopAlarm();
+  } else if (clock.phase === "running") {
     clock.elapsed = elapsedAt(clock, now);
     clock.phase = mode === "countdown" ? "paused" : "stopped";
   } else {
@@ -207,6 +231,7 @@ function toggle() {
 function reset() {
   refresh();
   if (clocks[mode].phase === "ready") return;
+  if (mode === "countdown") stopAlarm();
   clocks[mode] = { phase: "ready", elapsed: 0, startedAt: 0 };
   refresh();
   void syncWakeLock();
@@ -234,12 +259,25 @@ document.addEventListener("keydown", (event) => {
 
 document.addEventListener("visibilitychange", () => {
   refresh();
+  if (document.visibilityState === "visible" && isRinging()) {
+    if (alarmSource && audio?.state !== "running") void prepareAudio();
+    else startAlarm();
+  }
   void syncWakeLock();
 });
 
-byId("sound-test").addEventListener("click", async () => {
-  if (await prepareAudio()) playSignal();
-  else notify("未能播放提示聲");
+soundButton.addEventListener("click", async () => {
+  if (isRinging()) {
+    stopAlarm();
+    refresh();
+    void syncWakeLock();
+    return;
+  }
+  if (await prepareAudio()) {
+    if (!isRinging()) playSignal();
+  } else {
+    notify("未能播放提示聲");
+  }
 });
 
 function updateFullscreenControl() {

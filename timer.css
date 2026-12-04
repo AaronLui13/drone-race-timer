@@ -95,6 +95,20 @@ button:focus-visible { outline: 3px solid #265aff; outline-offset: 4px; }
   border-radius: 10px;
 }
 
+#sound-test[data-alarm="true"] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding-inline: 9px;
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--white);
+  font-weight: 720;
+  white-space: nowrap;
+}
+
 .icon {
   position: relative;
   display: block;
@@ -299,8 +313,8 @@ button:focus-visible { outline: 3px solid #265aff; outline-offset: 4px; }
 }
 
 [data-phase="running"] .status-dot { background: #fff; box-shadow: 0 0 0 3px #ffffff2f; }
-[data-phase="expired"] .status { background: white; color: #1636ae; }
-[data-phase="expired"] .status-dot { background: #1746e8; }
+[data-phase="expired"] .status, [data-phase="ringing"] .status { background: white; color: #1636ae; }
+[data-phase="expired"] .status-dot, [data-phase="ringing"] .status-dot { background: #1746e8; }
 
 .digits {
   position: relative;
