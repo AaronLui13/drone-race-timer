@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-HK" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f6ff">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="description" content="無人機比賽用三分鐘倒數及秒錶。">
+  <meta property="og:title" content="無人機比賽計時器">
+  <meta property="og:description" content="無人機比賽用三分鐘倒數及秒錶。">
+  <title>無人機比賽計時器</title>
+  <link rel="icon" href="./favicon.png" type="image/png">
+  <link rel="preload" href="./timer-hk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./timer.css">
+  <script type="module" src="./timer.js"></script>
+</head>
+<body>
+  <main id="timer-app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <h1>無人機比賽計時器</h1>
+      </div>
+      <div class="utilities">
+        <button class="icon-button" id="sound-test" type="button" aria-label="試響" title="試響"><span class="icon icon-sound" aria-hidden="true"></span></button>
+        <button class="icon-button" id="fullscreen-button" type="button" aria-label="全螢幕" aria-pressed="false" title="全螢幕"><span class="icon icon-expand" aria-hidden="true"></span></button>
+      </div>
+    </header>
+
+    <section class="board app-frame" aria-label="比賽計時" data-enter>
+      <div class="board-surface">
+        <div class="mode-picker" aria-label="計時模式" role="group">
+          <button id="countdown-mode" type="button" aria-pressed="true">3 分鐘倒數</button>
+          <button id="stopwatch-mode" type="button" aria-pressed="false">秒錶</button>
+        </div>
+        <div class="clock">
+          <p id="status" class="status" role="status"><span class="status-dot" aria-hidden="true"></span><span id="status-text">就緒</span></p>
+          <div class="digits" id="digits" role="timer" aria-live="off" aria-label="3 分鐘 0 秒">
+            <span id="minutes">03</span><span class="separator" aria-hidden="true"></span><span id="seconds">00</span><span id="tenths" hidden></span>
+          </div>
+        </div>
+        <div class="board-bottom" aria-hidden="true">
+          <div class="progress" id="progress"><span id="progress-fill"></span></div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="control primary" id="toggle-timer" type="button"><span id="toggle-icon" class="icon icon-play" aria-hidden="true"></span><span id="toggle-label">開始</span></button>
+        <button class="control secondary" id="reset-timer" type="button" disabled><span class="icon icon-reset" aria-hidden="true"></span><span>重設</span></button>
+      </div>
+    </section>
+
+    <p id="notification" class="notification" role="status" hidden></p>
+  </main>
+</body>
+</html>
